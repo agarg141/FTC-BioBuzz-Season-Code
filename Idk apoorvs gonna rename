@@ -31,10 +31,10 @@ public class Teleop_single_button_apoorv extends LinearOpMode {
         RobotEncoderRevPID.initRobot();
 
         // Map Drivetrain Motors
-        frontLeft = hardwareMap.get(DcMotor.class, "front_left_motor");
-        frontRight = hardwareMap.get(DcMotor.class, "front_right_motor");
-        backLeft = hardwareMap.get(DcMotor.class, "back_left_motor");
-        backRight = hardwareMap.get(DcMotor.class, "back_right_motor");
+        frontLeft = hardwareMap.get(DcMotor.class, "front_left");
+        frontRight = hardwareMap.get(DcMotor.class, "front_right");
+        backLeft = hardwareMap.get(DcMotor.class, "back_left");
+        backRight = hardwareMap.get(DcMotor.class, "back_right");
 
         // Reverse left side motors (standard goBILDA setup)
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
