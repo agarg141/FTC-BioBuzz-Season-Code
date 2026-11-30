@@ -28,4 +28,32 @@
         if (right_back != null) right_back.setPower(0);
         RobotPinpointMyBlocks.stopDriveOdo();
         RobotMyBlocks.stopDrive();
-    }
+
+    shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+        shooter.setPower(0);
+
+        telemetry.setMsTransmissionInterval(100);
+        telemetry.addData("Status", "Ready");
+        telemetry.update();
+
+        waitForStart();
+        if (!opModeIsActive()) {
+            stopAll();
+            return;
+        }
+
+        // Shooting sequence
+        shooter.setPower(SHOOTER_POWER);
+        if (!waitForShooterSpeed()) {
+            stopAll();
+            telemetry.addData("Status", "Shooter failed to reach speed");
+            telemetry.update();
+            return;
+        }
+
+        shooter.setPower(0);
+
+        if (!opModeIsActive()) {
+            stopAll();
+            return;
+        }
