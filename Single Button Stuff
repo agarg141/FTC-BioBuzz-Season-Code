@@ -1,0 +1,179 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+@Autonomous(name = "pinpoint")
+public class pinpoint extends LinearOpMode {
+    private DcMotorEx shooter;
+    private CRServo windmill;
+    private static final double SHOOTER_POWER = 0.55;
+    private static final double TARGET_VELOCITY = 1240;
+    private static final double WINDMILL_POWER = -0.50;
+    private DcMotor left_front;
+    private DcMotor left_back;
+    private DcMotor right_back;
+    private DcMotor right_front;
+
+    // Wait until shooter reaches target velocity
+    private boolean waitForShooterSpeed() {
+        ElapsedTime timer = new ElapsedTime();
+        ElapsedTime stableTimer = new ElapsedTime();
+        boolean reachedSpeed = false;
+        while (opModeIsActive()) {
+            double velocity = Math.abs(shooter.getVelocity());
+            telemetry.addData("Shooter velocity", velocity);
+            telemetry.addData("Target velocity", TARGET_VELOCITY);
+            telemetry.update();
+            if (velocity >= TARGET_VELOCITY) {
+                if (!reachedSpeed) {
+                    stableTimer.reset();
+                    reachedSpeed = true;
+                }
+                if (stableTimer.seconds() >= 0.3) {
+                    return true;
+                }
+            } else {
+                reachedSpeed = false;
+            }
+            if (timer.seconds() >= 7.0) {
+                return false;
+            }
+            idle();
+        }
+        return false;
+    }
+
+    // Stop all motors and servos
+    private void stopAll() {
+        if (shooter != null) shooter.setPower(0);
+        if (windmill != null) windmill.setPower(0);
+        if (left_front != null) left_front.setPower(0);
+        if (left_back != null) left_back.setPower(0);
+        if (right_front != null) right_front.setPower(0);
+        if (right_back != null) right_back.setPower(0);
+        RobotPinpointMyBlocks.stopDriveOdo();
+        RobotMyBlocks.stopDrive();
+    }
+
+    @Override
+    public void runOpMode() {
+        double POWER = -0.5;
+
+        // Initialize robot and Pinpoint
+        RobotMyBlocks.bindFromLinearOpMode(this);
+        RobotPinpointMyBlocks.bindFromLinearOpMode(this);
+        RobotPinpointMyBlocks.initPinpoint();
+        RobotMyBlocks.initRobot();
+        RobotPinpointMyBlocks.setPose(0, 0, 0);
+
+        // Initialize hardware
+        left_front = hardwareMap.get(DcMotor.class, "left_front");
+        left_back = hardwareMap.get(DcMotor.class, "left_back");
+        right_back = hardwareMap.get(DcMotor.class, "right_back");
+        right_front = hardwareMap.get(DcMotor.class, "right_front");
+
+        // Initialize shooter and windmill
+        shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+        windmill = hardwareMap.get(CRServo.class, "windmill");
+        shooter.setPower(0);
+        windmill.setPower(0);
+
+        telemetry.setMsTransmissionInterval(100);
+        telemetry.addData("Status", "Ready");
+        telemetry.update();
+
+        waitForStart();
+        if (!opModeIsActive()) {
+            stopAll();
+            return;
+        }
+
+        // Shooting sequence
+        shooter.setPower(SHOOTER_POWER);
+        if (!waitForShooterSpeed()) {
+            stopAll();
+            telemetry.addData("Status", "Shooter failed to reach speed");
+            telemetry.update();
+            return;
+        }
+
+        windmill.setPower(WINDMILL_POWER);
+        ElapsedTime shootingTimer = new ElapsedTime();
+        while (opModeIsActive() && shootingTimer.seconds() < 4.0) {
+            telemetry.addData("Shooter velocity", Math.abs(shooter.getVelocity()));
+            telemetry.addData("Windmill", "ON");
+            telemetry.update();
+            idle();
+        }
+        windmill.setPower(0);
+        shooter.setPower(0);
+
+        if (!opModeIsActive()) {
+            stopAll();
+            return;
+        }
+        sleep(300);
+
+        left_front.setPower(POWER);
+        left_back.setPower(POWER);
+        right_front.setPower(POWER);
+        right_back.setPower(POWER);
+        sleep(600);
+        if (isStopRequested()) {
+            stopAll();
+            return;
+        }
+
+        // 5. Turn left (Flipped from right)
+        right_front.setPower(-POWER);
+        right_back.setPower(-POWER);
+        left_back.setPower(POWER);
+        left_front.setPower(POWER);
+        sleep(400);
+        if (isStopRequested()) {
+            stopAll();
+            return;
+        }
+
+        // 6. Drive forward toward the loading zone
+        left_front.setPower(POWER);
+        left_back.setPower(POWER);
+        right_front.setPower(POWER);
+        right_back.setPower(POWER);
+        sleep(1050);
+        if (isStopRequested()) {
+            stopAll();
+            return;
+        }
+
+        // 7. Turn left(flipped)
+        right_front.setPower(-0.5 * -POWER);
+        right_back.setPower(-0.5 * -POWER);
+        left_back.setPower(0.5 * -POWER);
+        left_front.setPower(0.5 * -POWER);
+        sleep(650);
+        if (isStopRequested()) {
+            stopAll();
+            return;
+        }
+
+        // 8. Drive forward toward the loading zone
+        left_front.setPower(POWER);
+        left_back.setPower(POWER);
+        right_front.setPower(POWER);
+        right_back.setPower(POWER);
+        sleep(2000);
+
+        // Stop all motors and report final position
+        stopAll();
+        RobotPinpointMyBlocks.reportPose();
+        telemetry.addData("Status", "Auto done");
+        telemetry.update();
+        sleep(500);
+    }
+}
