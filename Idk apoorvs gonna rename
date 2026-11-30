@@ -1,0 +1,117 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+
+@TeleOp(name = "Teleop_single_button_apoorv")
+public class Teleop_single_button_apoorv extends LinearOpMode {
+    // Drivetrain Motors (goBILDA Starter Bot standard names)
+    private DcMotor frontLeft;
+    private DcMotor frontRight;
+    private DcMotor backLeft;
+    private DcMotor backRight;
+
+    // Mechanism Motors & Servos
+    private DcMotor shooter;
+    private DcMotor intake;
+    private CRServo windmill;
+
+    // Speed & Timing Constants
+    private static final double SHOOTER_POWER = 0.53;
+    private static final double INTAKE_POWER = 1.0;
+    private static final double WINDMILL_POWER = 0.71;
+    private static final long WINDMILL_DELAY = 1250;
+
+    @Override
+    public void runOpMode() {
+        RobotEncoderRevPID.bindFromLinearOpMode(this);
+        RobotEncoderRevPID.initRobot();
+
+        // Map Drivetrain Motors
+        frontLeft = hardwareMap.get(DcMotor.class, "front_left_motor");
+        frontRight = hardwareMap.get(DcMotor.class, "front_right_motor");
+        backLeft = hardwareMap.get(DcMotor.class, "back_left_motor");
+        backRight = hardwareMap.get(DcMotor.class, "back_right_motor");
+
+        // Reverse left side motors (standard goBILDA setup)
+        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        backRight.setDirection(DcMotorSimple.Direction.FORWARD);
+
+        // Map Shooter, Intake, & Windmill
+        shooter = hardwareMap.get(DcMotor.class, "shooter");
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        windmill = hardwareMap.get(DcMotor.class, "windmill");
+
+        shooter.setDirection(DcMotor.Direction.FORWARD);
+        intake.setDirection(DcMotor.Direction.FORWARD);
+        windmill.setDirection(CRServo.Direction.REVERSE);
+
+        // Ensure all mechanisms start stopped
+        shooter.setPower(0);
+        intake.setPower(0);
+        windmill.setPower(0);
+
+        telemetry.addLine("Ready");
+        telemetry.update();
+
+        waitForStart();
+
+        long shooterStartTime = System.currentTimeMillis();
+
+        while (opModeIsActive()) {
+            // 1. DRIVETRAIN (Gamepad 1 - Mecanum / Arcade Drive)
+            double y = -gamepad1.left_stick_y; // Forward/Backward
+            double x = gamepad1.left_stick_x;  // Strafe Left/Right (for Mecanum wheels)
+            double rx = gamepad1.right_stick_x; // Turn Left/Right
+
+            double frontLeftPower = y + x + rx;
+            double backLeftPower = y - x + rx;
+            double frontRightPower = y - x - rx;
+            double backRightPower = y + x - rx;
+
+            frontLeft.setPower(frontLeftPower);
+            backLeft.setPower(backLeftPower);
+            frontRight.setPower(frontRightPower);
+            backRight.setPower(backRightPower);
+
+            // 2. CONTINUOUS FLYWHEEL
+            shooter.setPower(SHOOTER_POWER);
+
+            // 3. WINDMILL FEEDER (Gamepad 2 Left Bumper or A)
+            boolean isSpunUp = (System.currentTimeMillis() - shooterStartTime >= WINDMILL_DELAY);
+            if ((gamepad2.left_bumper && isSpunUp) || gamepad2.a) {
+                windmill.setPower(WINDMILL_POWER);
+            } else {
+                windmill.setPower(0);
+            }
+
+            // 4. INTAKE (Gamepad 2 Right Bumper = In, Right Trigger = Out/Reverse)
+            if (gamepad2.right_bumper) {
+                intake.setPower(INTAKE_POWER);
+            } else if (gamepad2.right_trigger > 0.1) {
+                intake.setPower(-INTAKE_POWER);
+            } else {
+                intake.setPower(0);
+            }
+
+            telemetry.addData("Flywheel Power", shooter.getPower());
+            telemetry.addData("Intake Power", intake.getPower());
+            telemetry.update();
+        }
+
+        // Stop everything when Stop is pressed
+        RobotEncoderRevPID.stopAll();
+        frontLeft.setPower(0);
+        frontRight.setPower(0);
+        backLeft.setPower(0);
+        backRight.setPower(0);
+        shooter.setPower(0);
+        intake.setPower(0);
+        windmill.setPower(0);
+    }
+}
