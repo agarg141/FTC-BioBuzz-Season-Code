@@ -1,1 +1,31 @@
+// Wait until shooter reaches target velocity
+    private boolean waitForShooterSpeed() {
+        ElapsedTime timer = new ElapsedTime();
+        ElapsedTime stableTimer = new ElapsedTime();
+        boolean reachedSpeed = false;
+        while (opModeIsActive()) {
+            double velocity = Math.abs(shooter.getVelocity());
+            telemetry.addData("Shooter velocity", velocity);
+            telemetry.addData("Target velocity", TARGET_VELOCITY);
+            telemetry.update();
+            if (velocity >= TARGET_VELOCITY) {
+                if (!reachedSpeed) {
+                    stableTimer.reset();
+                    reachedSpeed = true;
+            }
+            idle();
+        }
+        return false;
+    }
 
+    // Stop all motors and servos
+    private void stopAll() {
+        if (shooter != null) shooter.setPower(0);
+        if (windmill != null) windmill.setPower(0);
+        if (left_front != null) left_front.setPower(0);
+        if (left_back != null) left_back.setPower(0);
+        if (right_front != null) right_front.setPower(0);
+        if (right_back != null) right_back.setPower(0);
+        RobotPinpointMyBlocks.stopDriveOdo();
+        RobotMyBlocks.stopDrive();
+    }
