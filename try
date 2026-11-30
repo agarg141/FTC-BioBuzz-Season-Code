@@ -1,0 +1,72 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.CRServo;
+
+@TeleOp(name = "Teleop_single_button_apoorv")
+public class Teleop_single_button_apoorv extends LinearOpMode {
+
+    private DcMotor shooter;
+    private DcMotor intake;
+    private CRServo windmill;
+
+    private static final double SHOOTER_POWER = 0.53;
+    private static final double INTAKE_POWER = 1;
+    private static final double WINDMILL_POWER = 0.71;
+
+    private static final long WINDMILL_DELAY = 1250;
+
+    @Override
+    public void runOpMode() {
+
+        RobotEncoderRevPID.bindFromLinearOpMode(this);
+        RobotEncoderRevPID.initRobot();
+
+        shooter = hardwareMap.get(DcMotor.class, "shooter");
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        windmill = hardwareMap.get(CRServo.class, "windmill");
+
+        shooter.setDirection(DcMotor.Direction.FORWARD);
+        intake.setDirection(DcMotor.Direction.FORWARD);
+        windmill.setDirection(CRServo.Direction.REVERSE);
+
+        shooter.setPower(0);
+        intake.setPower(0);
+        windmill.setPower(0);
+
+        telemetry.addLine("Ready");
+        telemetry.update();
+
+        waitForStart();
+
+        long shooterStartTime = 0;
+
+boolean readyToFeed = false;
+
+if (gamepad2.left_bumper) {
+    shooter.setPower(SHOOTER_POWER);
+    if (shooterStartTime == 0) {
+        shooterStartTime = System.currentTimeMillis();
+    }
+    if (System.currentTimeMillis() - shooterStartTime >= WINDMILL_DELAY) {
+        readyToFeed = true;
+    }
+} else {
+    shooter.setPower(0);
+    shooterStartTime = 0;
+}
+
+if (readyToFeed || gamepad2.a) {
+    windmill.setPower(WINDMILL_POWER);
+} else {
+    windmill.setPower(0);
+}
+
+        RobotEncoderRevPID.stopAll();
+        shooter.setPower(0);
+        intake.setPower(0);
+        windmill.setPower(0);
+    }
+}
