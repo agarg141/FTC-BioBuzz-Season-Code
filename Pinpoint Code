@@ -1,0 +1,121 @@
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+
+/**
+ * Closed-path accuracy check with Pinpoint.
+ *
+ * Path: fwd 20 → strafe right 8 → turn to 90 → turn back to 0 → strafe left 8
+ *       → back 20 → driveToPose(0,0,0).
+ *
+ * Uses path moves (pathForwardOdo etc.): each leg's target is the planned field point,
+ * so small stop errors don't accumulate. Final driveToPose should then only fix < 1 in.
+ *
+ * turnToHeadingOdo uses ABSOLUTE field headings (+ = CCW/left). Turning 90 then −90
+ * is a 180° turn; always come back to 0 before the return legs, because
+ * strafe/forward moves are relative to whichever way the robot is facing.
+ *
+ * Holds: initPinpoint() sets heading hold only, and that stays until changed.
+ * The return leg switches on sideways hold so it steers back onto Y = 0.
+ *
+ * step(...) and squareTo(...) after each leg are commented out. Uncomment them
+ * to log pose, expected pose, and stop reason on the Driver Station.
+ */
+@Autonomous(name = "SamplePinpointKids")
+public class SamplePinpointKids extends LinearOpMode {
+
+  private static final double FWD_IN = 20.0;
+  private static final double STRAFE_IN = 8.0;
+  private static final double DRIVE_POWER = 0.30;
+  private static final double TURN_POWER = 0.15;
+  private static final long PAUSE_MS = 300;
+
+  private final StringBuilder log = new StringBuilder();
+
+  @Override
+  public void runOpMode() {
+    RobotMyBlocks.bindFromLinearOpMode(this);
+    RobotPinpointMyBlocks.bindFromLinearOpMode(this);
+
+    RobotMyBlocks.initRobot();
+    RobotPinpointMyBlocks.initPinpoint(); // robot still: IMU calibrates here
+    RobotPinpointMyBlocks.setPose(0, 0, 0);
+    telemetry.setMsTransmissionInterval(100);
+    telemetry.addData("Status", "Ready — closed-path accuracy check");
+    telemetry.addData("Path", "fwd → strafe R → 90 → 0 → strafe L → back → toPose(0,0,0)");
+    telemetry.update();
+    waitForStart();
+    if (!opModeIsActive()) {
+      return;
+    }
+
+    // initPinpoint() already sets holds to (true, false): hold heading, no sideways hold.
+    // That setting stays until changed, so it covers every leg below except the return.
+    // Uncomment a step(...) / squareTo(...) line to log that leg on the Driver Station.
+
+    RobotPinpointMyBlocks.pathForwardOdo(FWD_IN, DRIVE_POWER);
+    // step("fwd +" + FWD_IN, "X≈20 Y≈0 H≈0");
+    // squareTo(0.0);
+
+    RobotPinpointMyBlocks.pathStrafeRightOdo(STRAFE_IN, DRIVE_POWER);
+    // step("strafe R " + STRAFE_IN, "X≈20 Y≈-8 H≈0");
+    // squareTo(0.0);
+
+    RobotPinpointMyBlocks.pathTurnToHeadingOdo(90.0, TURN_POWER);
+    // step("turn to 90", "H≈90");
+
+    RobotPinpointMyBlocks.pathTurnToHeadingOdo(0.0, TURN_POWER);
+    // step("turn to 0", "H≈0");
+
+    RobotPinpointMyBlocks.pathStrafeRightOdo(-STRAFE_IN, DRIVE_POWER);
+    // step("strafe L " + STRAFE_IN, "X≈20 Y≈0 H≈0");
+    // squareTo(0.0);
+
+    // Return leg: also hold the sideways axis so it steers back onto Y = 0.
+    RobotPinpointMyBlocks.setTranslateHolds(true, true);
+    RobotPinpointMyBlocks.pathForwardOdo(-FWD_IN, DRIVE_POWER);
+    // step("back " + FWD_IN, "X≈0 Y≈0 H≈0");
+
+    RobotPinpointMyBlocks.driveToPoseOdo(0.0, 0.0, 0.0, 0.25);
+    // step("toPose(0,0,0) " + RobotPinpointMyBlocks.getLastDriveToPoseResult(), "all ≈0");
+
+    RobotPinpointMyBlocks.stopDriveOdo();
+    RobotMyBlocks.stopDrive();
+
+    // telemetry.addLine(log.toString());
+    telemetry.addData("Final X/Y/H", "%.1f / %.1f / %.1f",
+        RobotPinpointMyBlocks.getXIn(),
+        RobotPinpointMyBlocks.getYIn(),
+        RobotPinpointMyBlocks.getHeadingDeg());
+    telemetry.addData("Status", "Auto done");
+    telemetry.update();
+    sleep(15000);
+  }
+
+  /**
+   * Re-square heading after a straight/strafe leg. Relative moves use the robot's current
+   * heading as "forward", so a few degrees left over would skew the next leg sideways.
+   */
+  private void squareTo(double headingDeg) {
+    double err = headingDeg - RobotPinpointMyBlocks.getHeadingDeg();
+    if (Math.abs(err) > 2.0) {
+      RobotPinpointMyBlocks.turnToHeadingOdo(headingDeg, TURN_POWER);
+      step("  square to " + headingDeg, "H≈" + headingDeg);
+    }
+  }
+
+  /** Log pose after a step, show the running log, then pause before the next move. */
+  private void step(String name, String expect) {
+    double x = RobotPinpointMyBlocks.getXIn();
+    double y = RobotPinpointMyBlocks.getYIn();
+    double h = RobotPinpointMyBlocks.getHeadingDeg();
+    log.append(
+        String.format(
+            "%-16s X%6.1f Y%6.1f H%6.1f  (%s) [%s]\n",
+            name, x, y, h, expect, RobotPinpointMyBlocks.getLastMoveStopReason()));
+    telemetry.addLine(log.toString());
+    telemetry.update();
+    sleep(PAUSE_MS);
+  }
+}
